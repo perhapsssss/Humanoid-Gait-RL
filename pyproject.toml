@@ -1,0 +1,23 @@
+[project]
+name = "humanoid-gait-rl"
+version = "0.1.0"
+description = "PyBullet-based humanoid gait control experiments with Pure MPC, residual PPO, and BC warm-start."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+    "pybullet>=3.2",
+    "matplotlib>=3.7",
+    "Pillow>=10.0",
+    "torch>=2.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["model_and_tests"]
+addopts = "-q"

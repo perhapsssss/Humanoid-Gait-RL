@@ -1,0 +1,13 @@
+URDF file name: humanoid_12dof_fullbody.urdf
+num_joints: 19
+revolute_joint_list: 7:left_hip_yaw, 8:left_hip_roll, 9:left_hip_pitch, 10:left_knee_pitch, 11:left_ankle_pitch, 12:left_ankle_roll, 13:right_hip_yaw, 14:right_hip_roll, 15:right_hip_pitch, 16:right_knee_pitch, 17:right_ankle_pitch, 18:right_ankle_roll
+active_control_joint_list: left_hip_yaw, left_hip_roll, left_hip_pitch, left_knee_pitch, left_ankle_pitch, left_ankle_roll, right_hip_yaw, right_hip_roll, right_hip_pitch, right_knee_pitch, right_ankle_pitch, right_ankle_roll
+missing_control_joints: None
+joint check passed: True
+stand test passed: True
+stand test fallen: False
+stand test duration_s: 10.000
+final height: 0.713890
+final pitch_deg: -0.003195
+final roll_deg: -0.012053
+final yaw_deg: 0.344555
