@@ -26,3 +26,5 @@ local_artifacts/
 - 小型、精选、可读的结果表可以整理成 Markdown 放入 `docs/`。
 - 大型模型和完整实验结果建议创建 GitHub Release，并在 Release notes 中记录训练命令、commit SHA 和环境。
 - 论文最终复现实验建议同步到 Zenodo 生成 DOI。
+
+例外：docs/sample/ 保留固定实验的小型轨迹、摘要、图、仿真 GIF 和短训练输出，供审阅和复核。

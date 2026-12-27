@@ -1,0 +1,31 @@
++ export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONHASHSEED=0
++ OMP_NUM_THREADS=1
++ MKL_NUM_THREADS=1
++ PYTHONHASHSEED=0
++ python -m mpc_guided_drl.train_residual_ppo --total-timesteps 256 --save-path outputs/smoke.pt
+pybullet build time: Jan 29 2025 23:17:20
+resume training=False | starting_from_scratch=True
+update=0001 | timesteps=0000256/0000256 | mean_episode_reward=+1299.8715 | mean_survival_steps=256.0 | mean_forward_distance=+0.0741
+训练完成，last checkpoint 已保存到: outputs/smoke_last.pt
++ python -m mpc_guided_drl.run_trained_policy --checkpoint outputs/smoke_last.pt --max-steps 200
+pybullet build time: Jan 29 2025 23:17:20
+Checkpoint Metadata:
+  checkpoint type: last
+Trained Policy Summary:
+  checkpoint_path: outputs/smoke_last.pt
+  deterministic: True
+  inject_push_disturbance: False
+  push_force_x: 35.0
+  push_force_y: 0.0
+  push_start_step: 120
+  push_duration_steps: 1
+  survival_steps: 200
+  episode_reward: 1016.4028441154013
+  forward_distance: 0.06511995733862727
+  final_x: 0.06511262074446161
+  final_height: 0.7105637465014522
+  final_pitch_deg: -0.16293836462382985
+  final_roll_deg: -1.1294744837917114
+  max_abs_pitch_deg: 1.2273112630654048
+  max_abs_roll_deg: 2.371691783984569
+  terminated_reason: max_steps_reached

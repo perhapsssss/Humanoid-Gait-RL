@@ -19,5 +19,15 @@ dev = [
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
-testpaths = ["model_and_tests"]
+testpaths = ["tests"]
 addopts = "-q"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["model_and_tests", "pure_mpc_baseline", "mpc_guided_drl", "mpc_guided_bc_ppo", "terrain_disturbance_validation"]
+
+[tool.setuptools.package-data]
+model_and_tests = ["*.urdf"]

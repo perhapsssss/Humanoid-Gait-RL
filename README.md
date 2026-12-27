@@ -1,140 +1,90 @@
-﻿# Humanoid-Gait-RL
+# Humanoid gait control in PyBullet
 
-人形机器人步态控制实验项目，包含 12 自由度人形机器人建模、Pure MPC baseline、MPC 引导的 residual PPO，以及地形/扰动验证脚本。项目主要面向仿真复现、论文实验整理和后续强化学习步态控制迭代。
+**How much forward tracking can a 12-DOF biped gain before it loses balance?** This undergraduate simulation project tests one change to a preview controller’s step-length limit. The original setting finished six short trials. The wider setting tracked faster commands more closely on level ground, then tipped forward in one lateral pulse trial.
 
-> 注意：本仓库只保留源码、配置、文档、URDF 和少量展示图片。训练权重、专家数据、日志、批量截图和完整实验结果不进入 Git，避免仓库体积膨胀。需要这些产物时请按文档重新生成，或单独通过 Release / 网盘 / Git LFS 管理。
+![Two synchronized PyBullet runs with the same lateral pulses. The wider step cap crosses the pitch limit at 9.7 seconds.](docs/sample/comparison.gif)
 
-## 项目结构
-
-```text
-.
-├── model_and_tests/             # 12DOF 机器人 URDF 与基础建模验证
-├── pure_mpc_baseline/           # Pure MPC walking baseline
-├── mpc_guided_drl/              # MPC + residual PPO 平地主线
-├── mpc_guided_bc_ppo/           # MPC expert -> BC -> PPO warm-start 对比
-├── terrain_disturbance_validation/   # 地形、坡面和扰动验证脚本
-├── docs/                        # 项目文档和少量展示图
-└── examples/                    # 预留示例入口
-```
-
-更详细的主线文件说明见 [docs/mainline_manifest.md](docs/mainline_manifest.md)。
-
-## 方法路线
+*15 mm/s command, zero residual. Left uses the original 6 mm cap. Right uses 13.5 mm. Four lateral pulses start at 6 s. The clip ends when pitch crosses 18° on the right. The left run continued to 10 s.*
 
 ```text
-URDF 建模
-  -> Pure MPC walking baseline
-  -> MPC teacher + residual PPO
-  -> MPC expert data + BC initialization + PPO fine-tuning
-  -> 平地、扰动、斜坡和组合地形验证
+Speed → support schedule → foot targets + ZMP preview → pelvis reference
+                                  ↓                            ↓
+                                  └─────────→ leg IK ←─────────┘
+                                                ↓
+Base feedback ───────────────────────────→ stabilization
+                                                ↓
+Optional PPO → bounded hip/ankle corrections → sum → PyBullet
 ```
 
-核心控制形式：
+## Run the headless demo
 
-```text
-q_final = q_mpc + delta_q_rl
-```
-
-其中 `q_mpc` 来自 Pure MPC / teacher controller，`delta_q_rl` 是 PPO 学到的关键关节残差。
-
-## 环境安装
-
-建议使用 Python 3.10 或 3.11。
-
-```powershell
-cd Humanoid-Gait-RL
-python -m venv .venv
-.\.venv\Scripts\activate
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-```
-
-Linux / macOS：
+From the repository root on Linux x86-64 with CPython 3.11, run the paired control check and the 12-case experiment. Neither needs a checkpoint or a display.
 
 ```bash
-cd Humanoid-Gait-RL
-python -m venv .venv
+python3.11 -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade pip
-pip install -r requirements.txt
+python -m pip install -r requirements-smoke.txt
+python -m examples.smoke
+python -m examples.benchmark
 ```
 
-## 快速运行
+[Regenerate the GIF and figures](docs/reproducibility.md#step-cap-experiment) · [All 12 records](docs/sample/benchmark.json) · [Regression tests](tests/test_gait.py)
 
-### 1. 机器人建模检查
+## Changing just the step-length limit
 
-```powershell
-python model_and_tests/test_humanoid_joint_check.py
-python model_and_tests/test_humanoid_stand.py
+The [scheduler](pure_mpc_baseline/gait_scheduler.py) requests the smaller of speed × 0.9 s and the step cap. At 15 mm/s that gives 13.5 mm before clipping. That value is the only alternative tested. At 5 mm/s neither limit should bind, so the two runs provide a control.
+
+| Command (mm/s) | Lateral pulses | Mean speed (mm/s) | Position RMSE (mm) | Peak pitch (°) | End |
+| ---: | :--- | ---: | ---: | ---: | :--- |
+| 5 | Off | 3.87 / 3.87 | 13.92 / 13.92 | 1.05 / 1.05 | Both 10 s |
+| 5 | On | 3.69 / 3.69 | 14.11 / 14.11 | 1.05 / 1.05 | Both 10 s |
+| 10 | Off | 3.07 / 7.80 | 38.36 / 25.61 | 1.08 / 3.71 | Both 10 s |
+| 10 | On | 5.23 / 7.71 | 37.87 / 26.98 | 1.78 / 3.71 | Both 10 s |
+| 15 | Off | 4.81 / 16.45 | 66.54 / 18.97 | 1.30 / 1.85 | Both 10 s |
+| 15 | On | 4.74 / **fall** | 65.87 / **fall** | 1.28 / 20.30 | 10 s / 9.7 s |
+
+Each pair reads **6 mm / 13.5 mm**. RMSE measures base displacement error against commanded speed × elapsed time, including startup. Each condition ran once. The last row excludes the failed run from tracking comparisons because the base moved forward as the body tipped.
+
+![The wider setting reaches 364 mm as pitch rises sharply through the termination threshold. The default stays upright but lags the reference.](docs/sample/pulse.svg)
+
+**The 6 mm cap remains the default.** At 10 mm/s without pulses, the wider setting reduced position RMSE by 12.75 mm but raised peak pitch from 1.08° to 3.71°. The failure at 15 mm/s warrants checking foot contact and slip over more disturbance timings before changing the controller. This test cannot establish a stable speed range.
+
+## Does zero residual reproduce the teacher?
+
+![Measured forward displacement, base height, roll and pitch over ten simulated seconds](docs/sample/teacher.svg)
+
+Inspect `outputs/smoke/summary.json` and `outputs/smoke/teacher.csv`. The [reference JSON](docs/sample/summary.json) and [201 trajectory samples](docs/sample/teacher.csv) include the terminal state. The original controller also writes a timestamped CSV under `pure_mpc_baseline/outputs/`.
+
+### Separate PPO smoke test
+
+One flat episode per row, no pushes, commanded speed 0.010 m/s. Peaks are absolute base angles. All three runs reached the 200-cycle cap.
+
+| Controller | Forward Δx | Final height | Peak roll | Peak pitch |
+| --- | ---: | ---: | ---: | ---: |
+| Preview + IK teacher | 30.71 mm | 711.22 mm | 3.01° | 1.08° |
+| Same teacher through the zero-action wrapper | 30.71 mm | 711.22 mm | 3.01° | 1.08° |
+| [PPO after one update](docs/sample/ppo.txt), seed 0 | 65.12 mm | 710.56 mm | 2.37° | 1.23° |
+
+The teacher averaged **3.07 mm/s** over the full window, including startup, versus a 10 mm/s command. Both controllers fell short of 100 mm. PPO replay had a larger pitch peak. One 256-transition training run on this same task checks training, saving and replay only. It cannot establish an improvement or robustness.
+
+**Debugging the control clock.** At the original revision, the zero-action wrapper traveled 4.96 mm farther than the teacher. Reset and the first action both advanced the preview and pelvis filters at time zero. [The wrapper](mpc_guided_drl/residual_env.py) now reuses the initial command. [Regression tests](tests/test_gait.py) check the update count and compare the two summaries.
+
+## Follow a control cycle
+
+1. [Schedule support and footsteps](pure_mpc_baseline/gait_scheduler.py) from the speed command. Generate [swing targets](pure_mpc_baseline/foot_trajectory.py) and a zero moment point reference.
+2. [Preview control](pure_mpc_baseline/preview_controller.py) rolls a simplified sagittal inverted pendulum forward. The historical name *Pure MPC* refers to this preview heuristic. It uses no constrained QP solver. A small filtered pelvis command feeds [leg IK](pure_mpc_baseline/robot_kinematics.py).
+3. [Stabilize](pure_mpc_baseline/stabilizer.py) with roll and pitch feedback. The optional [residual policy](mpc_guided_drl/action_wrapper.py) adds smoothed corrections to hip and ankle roll and pitch. PyBullet tracks the joint positions on the [URDF](model_and_tests/humanoid_12dof_fullbody.urdf).
+4. Base motion, joint states and teacher references feed the [next observation](mpc_guided_drl/observation_builder.py). The [reward](mpc_guided_drl/reward_design.py) drives PPO during training.
+
+The separate [BC branch](mpc_guided_bc_ppo/collect_mpc_expert_dataset.py) records eight absolute teacher joint targets for imitation. The [terrain experiments](terrain_disturbance_validation/) and BC warm start are outside this benchmark. No expert dataset or pretrained weights ship here.
+
+## Verify or extend
+
+```bash
+python -m pip install pytest==8.4.2
+python -m pytest
 ```
 
-### 2. Pure MPC 平地行走
+See the [CPU training and evaluation protocol](docs/reproducibility.md) for replay, plotting and limits. [中文代码导览](docs/mainline_manifest.md) · [Artifact policy](docs/artifacts.md) · [License](LICENSE)
 
-```powershell
-python pure_mpc_baseline/test_mpc_walk.py --render --max-steps 200 --target-vx 0.01
-```
-
-无 GUI 快速验证：
-
-```powershell
-python pure_mpc_baseline/test_mpc_walk.py --no-render --max-steps 200 --target-vx 0.01
-```
-
-### 3. Residual PPO 一致性评估
-
-```powershell
-python mpc_guided_drl/evaluate_residual_ppo.py --max-steps 200 --random
-```
-
-### 4. BC + PPO 流程
-
-```powershell
-python mpc_guided_bc_ppo/collect_mpc_expert_dataset.py --episodes 10 --max-steps 400 --out mpc_guided_bc_ppo/datasets/mpc_expert_dataset.npz --no-gui
-python mpc_guided_bc_ppo/train_bc_policy.py --data mpc_guided_bc_ppo/datasets/mpc_expert_dataset.npz --out mpc_guided_bc_ppo/checkpoints/bc_policy.pt
-python mpc_guided_bc_ppo/train_bc_ppo_finetune.py --bc-checkpoint mpc_guided_bc_ppo/checkpoints/bc_policy.pt
-```
-
-生成的数据集和模型会被 `.gitignore` 排除。
-
-## 展示图
-
-| 平地行走 | 平地扰动 | 斜坡行走 | 斜坡扰动 |
-| --- | --- | --- | --- |
-| ![flat walk](docs/figures/01_flat_no_disturbance_step0000.png) | ![flat disturbance](docs/figures/02_flat_disturbance_step0180.png) | ![slope walk](docs/figures/03_slope_no_disturbance_step0180.png) | ![slope disturbance](docs/figures/04_slope_disturbance_step0180.png) |
-
-## 数据和模型管理
-
-默认不提交以下内容：
-
-- `checkpoints/`, `runs/`, `logs/`, `outputs/`, `results/`, `eval/`
-- `*.pt`, `*.pth`, `*.zip`, `*.npz`, `*.npy`, `*.csv`
-- `__pycache__/`, `.pytest_cache/`
-
-如果需要公开可复现实验结果，推荐：
-
-1. 小型示例结果放入 `docs/` 或 `results_sample/`。
-2. 训练好的权重、完整 CSV、TensorBoard 日志放 GitHub Release 或 Zenodo。
-3. 必须放 Git 历史中的大文件再使用 Git LFS。
-
-更多说明见 [docs/artifacts.md](docs/artifacts.md)。
-
-## 验证
-
-基本语法检查：
-
-```powershell
-python -m compileall .
-```
-
-GitHub Actions 中默认执行同样的编译检查，避免提交语法错误。
-
-## 已知限制
-
-- 当前代码仍保留部分脚本式入口，尚未完全封装成标准 Python package。
-- PyBullet 仿真不等同真实机器人表现，不能直接作为硬件控制器使用。
-- 仓库不包含默认 checkpoint，因此涉及策略回放的命令需要先训练或手动放置模型文件。
-- 部分实验参数是论文验证阶段的小预算设置，不代表最终控制性能上限。
-
-## 许可
-
-当前仓库采用保留版权的默认许可。若准备公开开源，请先决定使用 MIT、Apache-2.0、BSD-3-Clause 或其他许可证，并替换 [LICENSE](LICENSE)。
+仅仿真。零残差用于检查控制链一致性，短训练只验证流程。未验证真机、泛化或长期稳定性。

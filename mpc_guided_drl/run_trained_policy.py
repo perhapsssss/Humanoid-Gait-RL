@@ -329,7 +329,7 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--checkpoint",
         type=str,
-        default="mpc_guided_drl/checkpoints/residual_ppo_latest.pt",
+        default="mpc_guided_drl/checkpoints/residual_ppo_last.pt",
         help="checkpoint 路径。",
     )
     parser.add_argument("--render", action="store_true", help="使用 PyBullet GUI 回放策略。")
@@ -365,7 +365,7 @@ if __name__ == "__main__":
     )
 
     # 如何运行：
-    #   python mpc_guided_drl/run_trained_policy.py --checkpoint mpc_guided_drl/checkpoints/residual_ppo_latest.pt
+    #   python mpc_guided_drl/run_trained_policy.py --checkpoint mpc_guided_drl/checkpoints/residual_ppo_last.pt
     #   python mpc_guided_drl/run_trained_policy.py --checkpoint mpc_guided_drl/checkpoints/residual_ppo_smoketest.pt --render
     #   python mpc_guided_drl/run_trained_policy.py --checkpoint mpc_guided_drl/checkpoints/residual_ppo_run1.pt --max-steps 200
     #   python mpc_guided_drl/run_trained_policy.py --checkpoint mpc_guided_drl/checkpoints/residual_ppo_run1.pt --stochastic

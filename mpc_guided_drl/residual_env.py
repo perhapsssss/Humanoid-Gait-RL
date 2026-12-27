@@ -121,12 +121,16 @@ class ResidualMPCEnv:
         self.last_teacher_targets = {joint_name: 0.0 for joint_name in self.action_spec.joint_names}
         self.last_final_targets = {joint_name: 0.0 for joint_name in self.action_spec.joint_names}
 
-    def reset(self) -> Tuple[np.ndarray, Dict[str, object]]:
-        """重置环境并返回初始 observation 与 info。"""
+    def reset(self, *, step_cap_m: Optional[float] = None) -> Tuple[np.ndarray, Dict[str, object]]:
+        """重置环境，步长上限覆盖值（米）仅用于本回合。"""
 
         self.close()
 
         self.baseline_cfg = create_default_config()
+        if step_cap_m is not None:
+            if not np.isfinite(step_cap_m) or step_cap_m <= 0:
+                raise ValueError("step_cap_m must be finite and positive")
+            self.baseline_cfg.gait.nominal_step_length = float(step_cap_m)
         self.render = bool(self.residual_cfg.env.render if self.render_override is None else self.render_override)
         self.max_steps = int(self.residual_cfg.env.max_steps if self.max_steps_override is None else self.max_steps_override)
         self.target_vx = float(self.residual_cfg.env.target_vx if self.target_vx_override is None else self.target_vx_override)
@@ -207,7 +211,10 @@ class ResidualMPCEnv:
         self.base_x_origin = float(base_state["base_pos"][0])
         self.preview_controller.reset(initial_com_x=0.0, initial_com_vx=float(base_state["base_lin_vel"][0]))
 
+        # Preview and pelvis filters are stateful. Reuse this first command
+        # in step() so time zero advances the teacher exactly once.
         teacher_state = self._compute_teacher_chain(sim_time=0.0, base_state=base_state)
+        self._initial_teacher = teacher_state
         joint_positions, joint_velocities = self._read_control_joint_states()
         observation = build_observation(
             base_pos=base_state["base_pos"],
@@ -272,7 +279,10 @@ class ResidualMPCEnv:
         # 5) 计算 pelvis_x_cmd / pelvis_z_cmd
         # 6) build_joint_targets(...)
         # 7) stabilize_joint_targets(...)
-        teacher_state = self._compute_teacher_chain(sim_time=sim_time, base_state=base_state)
+        if self.step_count == 0:
+            teacher_state = self._initial_teacher
+        else:
+            teacher_state = self._compute_teacher_chain(sim_time=sim_time, base_state=base_state)
 
         # 8) decode_action(...)
         raw_action = np.asarray(action if action is not None else np.zeros(self.action_dim), dtype=np.float32)
