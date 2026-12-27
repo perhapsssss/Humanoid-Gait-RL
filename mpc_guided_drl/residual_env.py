@@ -121,12 +121,16 @@ class ResidualMPCEnv:
         self.last_teacher_targets = {joint_name: 0.0 for joint_name in self.action_spec.joint_names}
         self.last_final_targets = {joint_name: 0.0 for joint_name in self.action_spec.joint_names}
 
-    def reset(self) -> Tuple[np.ndarray, Dict[str, object]]:
-        """重置环境并返回初始 observation 与 info。"""
+    def reset(self, *, step_cap_m: Optional[float] = None) -> Tuple[np.ndarray, Dict[str, object]]:
+        """重置环境，步长上限覆盖值（米）仅用于本回合。"""
 
         self.close()
 
         self.baseline_cfg = create_default_config()
+        if step_cap_m is not None:
+            if not np.isfinite(step_cap_m) or step_cap_m <= 0:
+                raise ValueError("step_cap_m must be finite and positive")
+            self.baseline_cfg.gait.nominal_step_length = float(step_cap_m)
         self.render = bool(self.residual_cfg.env.render if self.render_override is None else self.render_override)
         self.max_steps = int(self.residual_cfg.env.max_steps if self.max_steps_override is None else self.max_steps_override)
         self.target_vx = float(self.residual_cfg.env.target_vx if self.target_vx_override is None else self.target_vx_override)
