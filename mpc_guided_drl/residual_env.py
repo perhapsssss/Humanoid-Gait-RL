@@ -207,7 +207,10 @@ class ResidualMPCEnv:
         self.base_x_origin = float(base_state["base_pos"][0])
         self.preview_controller.reset(initial_com_x=0.0, initial_com_vx=float(base_state["base_lin_vel"][0]))
 
+        # Preview and pelvis filters are stateful. Reuse this first command
+        # in step() so time zero advances the teacher exactly once.
         teacher_state = self._compute_teacher_chain(sim_time=0.0, base_state=base_state)
+        self._initial_teacher = teacher_state
         joint_positions, joint_velocities = self._read_control_joint_states()
         observation = build_observation(
             base_pos=base_state["base_pos"],
@@ -272,7 +275,10 @@ class ResidualMPCEnv:
         # 5) 计算 pelvis_x_cmd / pelvis_z_cmd
         # 6) build_joint_targets(...)
         # 7) stabilize_joint_targets(...)
-        teacher_state = self._compute_teacher_chain(sim_time=sim_time, base_state=base_state)
+        if self.step_count == 0:
+            teacher_state = self._initial_teacher
+        else:
+            teacher_state = self._compute_teacher_chain(sim_time=sim_time, base_state=base_state)
 
         # 8) decode_action(...)
         raw_action = np.asarray(action if action is not None else np.zeros(self.action_dim), dtype=np.float32)

@@ -1,0 +1,26 @@
+{
+  "max_steps": 200,
+  "target_vx_m_s": 0.01,
+  "control_dt_s": 0.05,
+  "teacher": {
+    "survival_steps": 200,
+    "forward_distance": 0.030710918039683587,
+    "final_x": 0.030703581445517925,
+    "final_height": 0.7112202323989197,
+    "final_pitch_deg": -0.9120239338450898,
+    "final_roll_deg": 0.6153240583253098,
+    "max_abs_pitch_deg": 1.0802404054510832,
+    "max_abs_roll_deg": 3.00991630933538,
+    "terminated_reason": "max_steps_reached"
+  },
+  "zero_residual": {
+    "survival_steps": 200,
+    "forward_distance": 0.030710918039683587,
+    "final_height": 0.7112202323989197,
+    "final_pitch_deg": -0.9120239338450898,
+    "final_roll_deg": 0.6153240583253098,
+    "max_abs_pitch_deg": 1.0802404054510832,
+    "max_abs_roll_deg": 3.00991630933538,
+    "terminated_reason": "max_steps_reached"
+  }
+}
